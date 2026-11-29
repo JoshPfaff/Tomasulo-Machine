@@ -7,12 +7,6 @@ instructions (`ADD`, `SUB`, `MUL`, and `DIV`).
 
 ## Run
 
-Use the built-in sample:
-
-```powershell
-python main.py --sample --trace
-```
-
 Run `python main.py` without arguments to enter the number of instructions,
 then enter each instruction one at a time, followed by the reservation station
 counts, execution-unit counts, and the add, subtract, multiply, and divide latencies. Execution-unit

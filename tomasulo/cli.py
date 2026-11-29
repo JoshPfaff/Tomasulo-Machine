@@ -4,13 +4,6 @@ from .machine import Machine, MachineConfig
 from .parser import parse_program
 
 
-SAMPLE = """\
-MUL R3, R1, R2
-ADD R4, R3, R1
-DIV R5, R4, R2
-"""
-
-
 def _positive(value: str) -> int:
     number = int(value)
     if number < 1:
@@ -72,27 +65,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--mul-latency", type=_positive, default=10)
     parser.add_argument("--div-latency", type=_positive, default=20)
     parser.add_argument("--trace", action="store_true", help="print station state every cycle")
-    parser.add_argument("--sample", action="store_true", help="run the built-in sample program")
     return parser
 
 
 def main() -> None:
     args = build_parser().parse_args()
-    if args.sample:
-        # The sample uses the same parser and configuration options as interactive input.
-        program = parse_program(SAMPLE)
-        config = MachineConfig(
-            add_stations=args.add_stations,
-            mul_stations=args.mul_stations,
-            add_units=args.add_units,
-            mul_units=args.mul_units,
-            add_latency=args.add_latency,
-            sub_latency=args.sub_latency,
-            mul_latency=args.mul_latency,
-            div_latency=args.div_latency,
-        )
-    else:
-        program, config = _interactive()
+    program, config = _interactive()
     machine = Machine(program, config)
     trace = machine.run(trace=args.trace)
     print("\n".join(machine.events))
