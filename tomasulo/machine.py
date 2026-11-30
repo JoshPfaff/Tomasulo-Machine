@@ -167,6 +167,9 @@ class Machine:
                 station.remaining = self._latency(station.op)
                 self.program[station.instruction_index].dispatch = self.cycle
                 self.events.append(f"cycle {self.cycle}: dispatch I{station.instruction_index + 1}")
+            if station.remaining == 0:
+                continue  # Finished executing and waiting to broadcast
+
             station.remaining -= 1
             if station.remaining != 0:
                 continue
