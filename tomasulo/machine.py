@@ -78,12 +78,14 @@ class Machine:
         self.cycle = 0
         self.events: list[str] = []
 
+    # Builds configured nuber of stations (Ex. add/sub1, add/sub2, mul/div1, mul/div2).
     def _make_stations(self) -> list[Station]:
         stations = []
         stations.extend(Station(f"Add/Sub{i}", "add") for i in range(1, self.config.add_stations + 1))
         stations.extend(Station(f"Mul/Div{i}", "mul") for i in range(1, self.config.mul_stations + 1))
         return stations
 
+    # Maps ADD and SUB to the same kind of reservation station and execution unit, and similarly for MUL and DIV.
     def _kind(self, op: Op) -> str:
         if op in (Op.ADD, Op.SUB):
             return "add"
@@ -91,6 +93,7 @@ class Machine:
             return "mul"
         raise ValueError(f"unsupported operation: {op}")
 
+    # Looks up the configured execution time for one opcode.
     def _latency(self, op: Op) -> int:
         if op == Op.ADD:
             return self.config.add_latency
@@ -100,10 +103,13 @@ class Machine:
             return self.config.mul_latency
         return self.config.div_latency
 
+    # Captures the register’s current value and producer tag.
+    # If the tag is set, the instruction waits for that producer to broadcast.
     def _operand(self, register: int) -> Operand:
         tag = self.register_tags[register]
         return Operand(self.registers[register], tag)
 
+    # Finds the first station of the right group that is free and eligible for reuse this cycle.
     def _free_station(self, kind: str) -> Station | None:
         return next(
             (
@@ -116,12 +122,16 @@ class Machine:
             None,
         )
 
+    # Counts the executing stations in that group and compares the count with the configured unit limit.
     def _execution_units_available(self, kind: str) -> bool:
         limit = self.config.add_units if kind == "add" else self.config.mul_units
         # A station may be ready while all units of its operation class are occupied.
         active = sum(station.executing for station in self.stations if station.kind == kind)
         return active < limit
 
+    # Takes the next instruction in program order, captures its two sources,
+    # assigns its station name to the destination register’s tag, and records the issue cycle.
+    # If no suitable station is free, the next instruction waits and later instructions cannot skip it.
     def _issue(self) -> None:
         if self.next_instruction >= len(self.program):
             return
@@ -129,7 +139,6 @@ class Machine:
         station = self._free_station(self._kind(instruction.op))
         if station is None:
             return
-        # Capture operand values or producer tags when the instruction enters a station.
         station.busy = True
         station.instruction_index = self.next_instruction
         station.op = instruction.op
@@ -140,6 +149,8 @@ class Machine:
         self.events.append(f"cycle {self.cycle}: issue I{self.next_instruction + 1} -> {station.name}")
         self.next_instruction += 1
 
+    # Checks occupied stations. An instruction dispatches when both operands are ready and a unit is available.
+    # Each execution cycle reduces remaining by one. When it reaches zero, the station computes and holds the result.
     def _execute(self) -> None:
         for station in self.stations:
             if not station.busy:
@@ -171,6 +182,9 @@ class Machine:
                     raise ZeroDivisionError(f"division by zero in I{station.instruction_index + 1}")
                 station.result = station.first.value / station.second.value
 
+    # Selects one completed station, sends its result to operands waiting for that tag, and records the broadcast cycle. 
+    # It updates the destination register only if the register still names that station as its producer. 
+    # The station becomes reusable the following cycle.
     def _broadcast(self) -> None:
         completed = next((station for station in self.stations if station.busy and station.executing and station.remaining == 0), None)
         if completed is None:
@@ -195,6 +209,9 @@ class Machine:
         completed.instruction_index = None
         completed.op = None
 
+    # Advances one cycle at a time, calling _broadcast(), _execute(), then _issue(). 
+    # It continues while instructions remain to issue or stations remain busy. 
+    # With tracing enabled, it also collects a station snapshot each cycle.
     def run(self, trace: bool = False) -> list[str]:
         output = []
         while self.next_instruction < len(self.program) or any(station.busy for station in self.stations):
@@ -207,6 +224,7 @@ class Machine:
                 output.append(self.state())
         return output
 
+    # Formats one snapshot showing the cycle number and which stations are busy or free.
     def state(self) -> str:
         stations = " ".join(
             f"{station.name}={'busy' if station.busy else 'free'}"

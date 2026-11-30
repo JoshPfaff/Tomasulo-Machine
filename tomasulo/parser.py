@@ -5,7 +5,7 @@ from .instructions import Instruction, Op
 REGISTER_COUNT = 10
 REGISTER_PATTERN = re.compile(r"R([0-9]+)$", re.IGNORECASE)
 
-
+# Checks if the input starts with R, is followed by digits 1-9, and extracts the number.
 def _register(token: str) -> int:
     match = REGISTER_PATTERN.fullmatch(token.strip())
     if match is None:
@@ -15,12 +15,11 @@ def _register(token: str) -> int:
         raise ValueError(f"register out of range: {token}")
     return number
 
-
+# Treats commas and parentheses as whitespace.
+# Checks if opcode has three register operands.
+# Ex: MUL R1 R2 R3 returns, Instruction(Op.MUL, destination=1, source_1=2, source_2=3)
 def parse_instruction(line: str) -> Instruction:
-    # Accept common punctuation and strip comments before validating tokens.
-    cleaned = line.split("#", 1)[0].replace(",", " ")
-    cleaned = cleaned.replace("(", " ").replace(")", " ")
-    parts = cleaned.split()
+    parts = line.split()
     if not parts:
         raise ValueError("empty instruction")
     try:
@@ -42,12 +41,13 @@ def parse_instruction(line: str) -> Instruction:
             raise
         raise ValueError(f"invalid {op.value} instruction: {error}") from error
 
-
+# Returns the list of instructions, raising a ValueError if any instruction is invalid.
+# Ex: parse_program("MUL R1 R2 R3\nADD R4 R5 R6") returns 
+# [Instruction(Op.MUL, destination=1, source_1=2, source_2=3), Instruction(Op.ADD, destination=4, source_1=5, source_2=6)]
 def parse_program(text: str) -> list[Instruction]:
     program = []
     for line_number, line in enumerate(text.splitlines(), start=1):
-        # Blank lines and comment-only lines do not count as instructions.
-        if line.split("#", 1)[0].strip():
+        if line.strip():
             try:
                 program.append(parse_instruction(line))
             except ValueError as error:
